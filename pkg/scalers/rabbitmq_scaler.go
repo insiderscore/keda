@@ -106,12 +106,13 @@ type rabbitMQMetadata struct {
 	Password string `keda:"name=password, order=authParams;resolvedEnv, optional"`
 
 	// TLS
-	Ca          string `keda:"name=ca,          order=authParams, optional"`
-	Cert        string `keda:"name=cert,        order=authParams, optional"`
-	Key         string `keda:"name=key,         order=authParams, optional"`
-	KeyPassword string `keda:"name=keyPassword, order=authParams, optional"`
-	EnableTLS   string `keda:"name=tls,         order=authParams, default=disable"`
-	UnsafeSsl   bool   `keda:"name=unsafeSsl,   order=triggerMetadata, optional"`
+	Ca              string `keda:"name=ca,          order=authParams, optional"`
+	Cert            string `keda:"name=cert,        order=authParams, optional"`
+	Key             string `keda:"name=key,         order=authParams, optional"`
+	KeyPassword     string `keda:"name=keyPassword, order=authParams, optional"`
+	EnableTLS       string `keda:"name=tls,         order=authParams, default=disable"`
+	UnsafeSsl       bool   `keda:"name=unsafeSsl,   order=triggerMetadata, optional"`
+	UsePasswordless bool   `keda:"name=usePasswordless, order=authParams, default=false"`
 
 	// token provider for azure AD
 	WorkloadIdentityResource      string `keda:"name=workloadIdentityResource, order=authParams, optional"`
@@ -140,8 +141,18 @@ func (r *rabbitMQMetadata) Validate() error {
 		return fmt.Errorf("pageSize should be 1 or greater")
 	}
 
-	if (r.Username != "" || r.Password != "") && (r.Username == "" || r.Password == "") {
-		return fmt.Errorf("username and password must be given together")
+	if r.EnableTLS == rmqTLSEnable && r.UsePasswordless {
+		if r.Username == "" {
+			return fmt.Errorf("username must be provided when using passwordless authentication")
+		}
+		if r.Password != "" {
+			return fmt.Errorf("password must be empty when using passwordless authentication")
+		}
+
+	} else {
+		if (r.Username != "" || r.Password != "") && (r.Username == "" || r.Password == "") {
+			return fmt.Errorf("username and password must be given together")
+		}
 	}
 
 	// If the protocol is auto, check the host scheme.
